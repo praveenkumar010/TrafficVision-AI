@@ -1,0 +1,33 @@
+name: Train and test TrafficVision helmet model
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - train_helmet.py
+      - '.github/workflows/train.yml'
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements.txt
+      - run: python train_helmet.py --epochs 5 --train-limit 512 --val-limit 128 --test-limit 128
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trafficvision-helmet-model-and-metrics
+          path: |
+            training-results/helmet.pt
+            training-results/metrics.json
+            training-results/heldout_prediction.jpg
+            training-results/heldout/
+            training-results/fit/results.csv
+      - run: |
+          curl --fail --location --retry 2 https://ultralytics.com/images/bus.jpg -o bus.jpg
+          python -c "from ultralytics import YOLO; r=YOLO('yolov8n.pt')('bus.jpg')[0]; assert any(r.names[int(i)]=='bus' for i in r.boxes.cls); print('Vehicle inference smoke test passed')"
